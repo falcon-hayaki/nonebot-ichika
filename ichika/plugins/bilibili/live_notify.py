@@ -46,18 +46,19 @@ def _get_manager() -> Optional[BilibiliApiManager]:
 
 
 async def _build_notify_message(
-    bot: Bot, group_id: int, summary: str, cover: str = ""
+    bot: Bot, group_id: int, summary: str, cover: str = "", mention_all: bool = False
 ) -> Message:
     message = Message()
-    try:
-        member_info = await bot.get_group_member_info(
-            group_id=group_id,
-            user_id=int(bot.self_id),
-        )
-        if member_info.get("role") in {"owner", "admin"}:
-            message += MessageSegment.at("all") + MessageSegment.text("\n")
-    except Exception as e:
-        logger.warning(f"bilibili live: get bot role failed group={group_id}: {e}")
+    if mention_all:
+        try:
+            member_info = await bot.get_group_member_info(
+                group_id=group_id,
+                user_id=int(bot.self_id),
+            )
+            if member_info.get("role") in {"owner", "admin"}:
+                message += MessageSegment.at("all") + MessageSegment.text("\n")
+        except Exception as e:
+            logger.warning(f"bilibili live: get bot role failed group={group_id}: {e}")
 
     message += MessageSegment.text(summary)
     if cover:
@@ -149,7 +150,7 @@ async def _do_live_check() -> None:
             )
             for group_id in groups:
                 try:
-                    msg = await _build_notify_message(bot, group_id, summary, live_cover)
+                    msg = await _build_notify_message(bot, group_id, summary, live_cover, mention_all=True)
                     await bot.send_group_msg(group_id=group_id, message=msg)
                 except Exception as e:
                     logger.warning(f"bilibili live: send start notify failed group={group_id}: {e}")

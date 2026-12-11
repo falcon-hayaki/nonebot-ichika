@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Optional
 
 from nonebot import require, logger, get_bot
-from nonebot.adapters.onebot.v11 import MessageSegment, Message
+from nonebot.adapters.onebot.v11 import Bot, Message, MessageSegment
 
 require("nonebot_plugin_apscheduler")
 from nonebot_plugin_apscheduler import scheduler
@@ -43,6 +43,26 @@ def _get_manager() -> Optional[BilibiliApiManager]:
         except Exception as e:
             logger.error(f"BilibiliApiManager init failed: {e}")
     return _bm
+
+
+async def _build_notify_message(
+    bot: Bot, group_id: int, summary: str, cover: str = ""
+) -> Message:
+    message = Message()
+    try:
+        member_info = await bot.get_group_member_info(
+            group_id=group_id,
+            user_id=int(bot.self_id),
+        )
+        if member_info.get("role") in {"owner", "admin"}:
+            message += MessageSegment.at("all") + MessageSegment.text("\n")
+    except Exception as e:
+        logger.warning(f"bilibili live: get bot role failed group={group_id}: {e}")
+
+    message += MessageSegment.text(summary)
+    if cover:
+        message += MessageSegment.image(cover)
+    return message
 
 
 @scheduler.scheduled_job("interval", seconds=60, id="bilibili_live_notify")
@@ -129,9 +149,7 @@ async def _do_live_check() -> None:
             )
             for group_id in groups:
                 try:
-                    msg = Message(MessageSegment.text(summary))
-                    if live_cover:
-                        msg += MessageSegment.image(live_cover)
+                    msg = await _build_notify_message(bot, group_id, summary, live_cover)
                     await bot.send_group_msg(group_id=group_id, message=msg)
                 except Exception as e:
                     logger.warning(f"bilibili live: send start notify failed group={group_id}: {e}")
@@ -143,7 +161,7 @@ async def _do_live_check() -> None:
             summary = f"{uname} 下锅了"
             for group_id in groups:
                 try:
-                    msg = Message(MessageSegment.text(summary))
+                    msg = await _build_notify_message(bot, group_id, summary)
                     await bot.send_group_msg(group_id=group_id, message=msg)
                 except Exception as e:
                     logger.warning(f"bilibili live: send stop notify failed group={group_id}: {e}")

@@ -10,6 +10,7 @@ import logging
 import httpx
 from nonebot import on_fullmatch, on_message, logger
 from nonebot.adapters.onebot.v11 import (
+    ActionFailed,
     Bot,
     GroupMessageEvent,
     Message,
@@ -56,7 +57,11 @@ at_all_matcher = on_fullmatch(
 @at_all_matcher.handle()
 async def handle_at_all(event: GroupMessageEvent) -> None:
     message = MessageSegment.at("all") + MessageSegment.text("全体成员提及测试")
-    await at_all_matcher.send(message)
+    try:
+        await at_all_matcher.send(message)
+    except ActionFailed as e:
+        logger.warning(f"debug: @all send failed, retrying without mention: {e}")
+        await at_all_matcher.send("全体成员提及测试")
 
 
 # 图片原样转发测试
